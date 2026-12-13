@@ -1,5 +1,7 @@
 # Performance Comparison: Before vs After Optimization
 
+> This is the first optimization round. For the current numbers, including the native extension, see [docs/native-extension.md](docs/native-extension.md).
+
 **Test Configuration:** 100,000 iterations per operation
 **Ruby Version:** 2.6.10p210
 

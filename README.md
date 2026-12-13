@@ -104,6 +104,10 @@ guid.time
 
 **Runtime:** No external dependencies (uses only Ruby standard library)
 
+**Optional:** a C compiler and the Ruby headers. With them, the gem builds a native
+extension that is 2 to 6 times faster. Without them, the gem runs on pure Ruby and
+behaves the same. See [docs/native-extension.md](docs/native-extension.md).
+
 **Development dependencies:**
 - `minitest` - For running tests
 - `rake` - For task automation (optional)
@@ -120,12 +124,20 @@ gem install benchmark-ips bson  # Optional, for benchmarks
 
 Using Rake:
 ```bash
-rake test
+rake test        # builds the native extension if it can, then runs all tests
+rake test_pure   # same tests with the native extension hidden (pure Ruby)
 ```
 
-Or directly:
+Or directly (uses whatever is already built in `lib/xid/`):
 ```bash
 ruby -I lib test/test_ruby_xid.rb
+ruby -I lib test/test_native.rb
+```
+
+Build or remove the native extension by hand:
+```bash
+rake compile
+rake clean
 ```
 
 The test suite includes:
@@ -133,7 +145,8 @@ The test suite includes:
 - String serialization and round-trip conversion
 - Field extraction (time, machine, PID, counter)
 - Go compatibility tests with reference test vectors
-- Thread safety tests (100 threads × 100 XIDs)
+- Thread safety tests (100 threads × 100 XIDs, and 8 threads × 50,000 XIDs checked for duplicates)
+- Native extension tests: C and Ruby give the same output, the counter wraps at 24 bits, and a forked child gets its own pid
 
 ### Running Benchmarks
 
