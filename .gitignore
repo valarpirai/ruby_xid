@@ -48,3 +48,15 @@ build-iPhoneSimulator/
 
 # unless supporting rvm < 1.11.0 or doing something fancy, ignore this:
 .rvmrc
+
+# Native extension build output
+/ext/xid_native/Makefile
+/ext/xid_native/mkmf.log
+/ext/xid_native/*.o
+/ext/xid_native/*.so
+/ext/xid_native/*.bundle
+/ext/xid_native/*.dll
+/lib/xid/*.so
+/lib/xid/*.bundle
+/lib/xid/*.dll
+/lib/xid/*.off

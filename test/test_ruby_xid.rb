@@ -95,4 +95,26 @@ class XidTest < Minitest::Test
 
     threads.each(&:join)
   end
+
+  def test_thread_safety_unique_ids
+    results = Queue.new
+    threads = 8.times.map do
+      Thread.new { 50_000.times { results << Xid.new.bytes } }
+    end
+    threads.each(&:join)
+
+    all = []
+    all << results.pop until results.empty?
+    assert_equal 400_000, all.size
+    assert_equal all.size, all.uniq.size
+  end
+
+  def test_base32_round_trip_random_bytes
+    500.times do
+      bytes = SecureRandom.random_bytes(12)
+      str = Xid::Base32.b32encode(bytes)
+      assert_match(/\A[0-9a-v]{20}\z/, str)
+      assert_equal bytes, Xid.from_string(str).bytes
+    end
+  end
 end

@@ -12,7 +12,7 @@ class Xid
   @@generator = nil
 
   def initialize(id = nil)
-    @@generator ||= Generator.new(init_rand_int, real_machine_id)
+    @@generator ||= self.class.send(:build_generator, init_rand_int, real_machine_id)
     if id
       # Convert array to binary string if needed
       @value = id.is_a?(String) ? id : id.pack('C*')
@@ -85,20 +85,24 @@ class Xid
   end
 
   def self.from_string(str)
-    raise 'Invalid Xid' if str.nil? || !str.match(/^[a-v0-9]{20}$/i)
-    val = Base32.b32decode(str)
-    value_check = val.select { |x| x >= 0 && x <= 255 }
-
-    (value_check.length..RAW_LEN - 1).each do |i|
-      value_check[i] = false
-    end
-
-    raise 'Invalid Xid' unless value_check.all?
-
-    # Convert array to binary string
-    binary_val = val.pack('C*')
-    Object.const_get(name).new(binary_val)
+    bin = Base32.decode_binary(str)
+    raise 'Invalid Xid' unless bin
+    new(bin)
   end
+
+  # Uses the C generator when the native extension is loaded.
+  # @param rand_int [Integer] counter start
+  # @param machine_id [Integer] machine id
+  # @return [#generate] object responding to generate with 12 raw bytes
+  def self.build_generator(rand_int, machine_id)
+    if const_defined?(:Native)
+      Native.setup(machine_id, Process.pid, rand_int)
+      Native
+    else
+      Generator.new(rand_int, machine_id)
+    end
+  end
+  private_class_method :build_generator
 
   private
   def string
@@ -124,19 +128,46 @@ class Xid
 
     def initialize(rand_val = nil, machine_id = 0)
       @mutex = Mutex.new
-      @rand_int = rand_val || rand(65_535)
+      @rand_int = (rand_val || rand(65_535)) & COUNTER_MASK
       @pid = Process.pid
       @machine_id = machine_id
+      # Machine (3 bytes) + pid (2 bytes) never change, so build them once.
+      @prefix = [machine_id, @pid].pack('NX n')
     end
 
     def generate
       # () -> str
+      now = current_time
+      # Counter increment and read must share one critical section,
+      # otherwise two threads can observe the same counter value.
       @mutex.synchronize do
-        @rand_int += 1
+        @rand_int = (@rand_int + 1) & COUNTER_MASK
+        [now, @prefix, @rand_int << 8].pack('Na5NX')
       end
-      [::Time.new.to_i, @machine_id, @pid, @rand_int << 8].pack('N NX n NX')
     end
+
+    COUNTER_MASK = 0xFFFFFF
+
+    if Process.respond_to?(:clock_gettime)
+      # Avoids allocating a Time object per id (Ruby 2.1+).
+      def current_time
+        Process.clock_gettime(Process::CLOCK_REALTIME, :second)
+      end
+    else
+      def current_time
+        ::Time.now.to_i
+      end
+    end
+    private :current_time
   end
 end
 
 require_relative 'xid/base32'
+
+# Optional C extension. Without it (no compiler, JRuby, ...) the pure-Ruby
+# generator and codec above are used.
+begin
+  require_relative 'xid/xid_native'
+rescue LoadError
+  # pure Ruby
+end

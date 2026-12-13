@@ -7,7 +7,8 @@ Gem::Specification.new do |s|
   s.authors = ['Valarpiraichandran']
   s.email = 'a.valarpirai@gmail.com'
 
-  s.files = Dir['lib/**/*']
+  s.files = Dir['lib/**/*.rb', 'ext/**/*.{c,h,rb}']
+  s.extensions = ['ext/xid_native/extconf.rb']
   s.homepage = 'http://github.com/valarpirai/ruby_xid'
   s.require_paths = ['lib']
   s.license = 'MIT'
